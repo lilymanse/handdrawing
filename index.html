@@ -6,7 +6,7 @@
   <title>손그림 갤러리</title>
 
   <!-- ========================================================= -->
-  <!-- ★ 배포용 기본 설정 (아래 4줄만 수정해서 바로 배포하세요!)   -->
+  <!-- ★ 배포용 기본 설정 (아래 설정만 수정해서 바로 배포하세요!) -->
   <!-- ========================================================= -->
   <script>
     window.APP_CONFIG = {
@@ -14,7 +14,19 @@
       appSubtitle: "같은 입장 코드로 모여 내 손그림을 둥둥 띄워보세요!", // 입장 화면 부제목
       defaultRoomCode: "",                        // 기본 입장 코드 (비워두면 직접 입력, 예: "CLASS1")
       defaultGalleryTitle: "우리 반 손그림 모아보기", // 모아보기 기본 활동 제목
-      shareBaseUrl: ""                            // 배포된 실제 웹 주소 (예: "https://내주소.netlify.app", 비워두면 자동 감지)
+      shareBaseUrl: "",                           // 배포된 실제 웹 주소 (예: "https://아이디.github.io/저장소명/")
+      // ★ GitHub Pages 등 외부에 배포해 실시간 공유를 쓰려면 아래 null 대신 본인의 Firebase 설정 객체를 붙여넣으세요.
+      firebaseConfig: null
+      /* 예시:
+      firebaseConfig: {
+        apiKey: "AIzaSy...",
+        authDomain: "your-project.firebaseapp.com",
+        projectId: "your-project",
+        storageBucket: "your-project.firebasestorage.app",
+        messagingSenderId: "123456789",
+        appId: "1:123456789:web:abcdef"
+      }
+      */
     };
   </script>
 
@@ -885,6 +897,50 @@
   </div>
 
   <!-- ========================================================= -->
+  <!-- 8. 외부 배포(GitHub Pages) 실시간 연동 안내 모달           -->
+  <!-- ========================================================= -->
+  <div id="deploy-guide-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <div class="relative w-full max-w-md bg-white rounded-[2rem] p-6 shadow-2xl border border-white max-h-[90dvh] overflow-y-auto">
+      <button
+        id="btn-deploy-guide-close"
+        type="button"
+        class="absolute top-4 right-4 p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 transition-colors"
+      >
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+
+      <h3 class="font-display text-2xl text-slate-800 pr-8">GitHub Pages 실시간 연동 방법</h3>
+      <p class="text-xs text-slate-500 mt-1 mb-4">현재는 서버 설정이 비어 있어 <strong>체험 모드(이 화면에서만 저장)</strong>로 동작 중입니다. 여러 기기에서 실시간으로 공유하려면 아래 3단계를 진행해 주세요.</p>
+
+      <ol class="space-y-3 text-xs text-slate-700 leading-relaxed mb-5">
+        <li class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <strong class="text-slate-800 block mb-1">1. Firebase 무료 프로젝트 만들기</strong>
+          <span class="text-slate-600">Firebase 콘솔(console.firebase.google.com)에서 새 프로젝트를 만든 뒤, <strong>Authentication(익명 로그인 사용)</strong>과 <strong>Firestore Database(테스트 모드)</strong>를 켜주세요.</span>
+        </li>
+        <li class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <strong class="text-slate-800 block mb-1">2. 웹 앱 설정값 복사하기</strong>
+          <span class="text-slate-600">프로젝트 설정 → 내 앱 → 웹(<code>&lt;/&gt;</code>) 추가 후 나오는 <code>firebaseConfig</code> 객체(apiKey, projectId 등)를 복사하세요.</span>
+        </li>
+        <li class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <strong class="text-slate-800 block mb-1">3. index.html 상단에 붙여넣기</strong>
+          <span class="text-slate-600"><code>index.html</code> 상단의 <code>window.APP_CONFIG</code> 안의 <code>firebaseConfig: null</code> 자리에 붙여넣고 GitHub에 다시 올리면 실시간 연동이 완료됩니다!</span>
+        </li>
+      </ol>
+
+      <button
+        id="btn-deploy-guide-ok"
+        type="button"
+        class="w-full py-3 rounded-2xl bg-gradient-to-r from-mint-400 to-softblue-400 hover:brightness-105 text-white font-semibold text-sm shadow-md transition-all"
+      >
+        확인 (체험 모드로 계속하기)
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
   <!-- 앱 로직 & Firebase Firestore 실시간 연동                    -->
   <!-- ========================================================= -->
   <script type="module">
@@ -901,7 +957,8 @@
         appSubtitle: "같은 입장 코드로 모여 내 손그림을 둥둥 띄워보세요!",
         defaultRoomCode: "",
         defaultGalleryTitle: "우리 반 손그림 모아보기",
-        shareBaseUrl: ""
+        shareBaseUrl: "",
+        firebaseConfig: null
       },
       window.APP_CONFIG || {}
     );
@@ -912,22 +969,73 @@
     const paramMode = (urlParams.get('mode') || '').trim().toLowerCase(); // 'draw' | 'gallery'
 
     /* ============================================================
-     * 1. Firebase 초기화 및 인증 (Rule 1, 2, 3 준수)
+     * 1. Firebase 초기화 및 인증 (Rule 1, 2, 3 준수 + 외부 배포 지원)
      * ============================================================ */
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
     let db = null;
     let auth = null;
     let currentUser = null;
     let isFirebaseReady = false;
+    let isDemoMode = false;
+
+    // 외부 배포 시 Firebase 설정이 비어있을 때 사용하는 메모리 기반 체험 저장소
+    const demoStore = {
+      drawingsByRoom: new Map(), // roomCode -> Array<docData>
+      titlesByRoom: new Map()    // roomCode -> string
+    };
 
     const authStatusBadge = document.getElementById('auth-status-badge');
+    const deployGuideModal = document.getElementById('deploy-guide-modal');
+
+    function openDeployGuideModal() {
+      deployGuideModal.classList.remove('hidden');
+    }
+    function closeDeployGuideModal() {
+      deployGuideModal.classList.add('hidden');
+    }
+    document.getElementById('btn-deploy-guide-close').addEventListener('click', closeDeployGuideModal);
+    document.getElementById('btn-deploy-guide-ok').addEventListener('click', closeDeployGuideModal);
+    deployGuideModal.addEventListener('click', (e) => {
+      if (e.target === deployGuideModal) closeDeployGuideModal();
+    });
+
+    function enableDemoMode(reasonText) {
+      isDemoMode = true;
+      isFirebaseReady = true;
+      currentUser = { uid: 'demo-local-user' };
+
+      authStatusBadge.innerHTML = `
+        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span>${reasonText} · <strong class="underline cursor-pointer">연동 방법 보기</strong></span>
+      `;
+      authStatusBadge.className = 'inline-flex items-center gap-1.5 mt-3 px-3 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-medium cursor-pointer transition-colors';
+      authStatusBadge.onclick = openDeployGuideModal;
+
+      if (paramCode && (paramMode === 'draw' || paramMode === 'gallery')) {
+        enterRoom(paramMode, true);
+      }
+    }
 
     async function initFirebase() {
       try {
-        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
-          throw new Error('Firebase 설정을 찾을 수 없습니다.');
+        let firebaseConfig = null;
+
+        // 1순위: 미리보기 환경에서 자동 주입되는 설정
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          firebaseConfig = typeof __firebase_config === 'string'
+            ? JSON.parse(__firebase_config)
+            : __firebase_config;
         }
-        const firebaseConfig = JSON.parse(__firebase_config);
+        // 2순위: GitHub Pages 등 외부 배포 시 사용자가 APP_CONFIG에 입력한 설정
+        else if (APP_CONFIG.firebaseConfig && APP_CONFIG.firebaseConfig.apiKey) {
+          firebaseConfig = APP_CONFIG.firebaseConfig;
+        }
+
+        if (!firebaseConfig) {
+          enableDemoMode('체험 모드 (외부 서버 미설정)');
+          return;
+        }
+
         const app = initializeApp(firebaseConfig);
         db = getFirestore(app);
         auth = getAuth(app);
@@ -942,6 +1050,8 @@
         }
 
         isFirebaseReady = true;
+        isDemoMode = false;
+        authStatusBadge.onclick = null;
         authStatusBadge.innerHTML = `
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
           <span class="text-emerald-700">실시간 공유 준비 완료</span>
@@ -954,11 +1064,7 @@
         }
       } catch (err) {
         console.error('Firebase 초기화 오류:', err);
-        authStatusBadge.innerHTML = `
-          <span class="w-2 h-2 rounded-full bg-rose-400"></span>
-          <span class="text-rose-600">서버 연결 실패 (새로고침 해주세요)</span>
-        `;
-        authStatusBadge.className = 'inline-flex items-center gap-1.5 mt-3 px-3 py-1 rounded-full bg-rose-50 text-rose-600 text-xs font-medium';
+        enableDemoMode('서버 연결 실패 (체험 모드 전환)');
       }
     }
 
@@ -1084,6 +1190,10 @@
 
     async function saveRoomTitleToFirestore(roomCode, title) {
       if (!currentUser || !roomCode || !title) return;
+      if (isDemoMode) {
+        demoStore.titlesByRoom.set(roomCode, title.trim());
+        return;
+      }
       try {
         await setDoc(
           getRoomSettingDocRef(roomCode),
@@ -1659,12 +1769,22 @@
 
       try {
         const imageData = exportSafePngDataUrl();
-        await addDoc(getRoomCollectionRef(state.roomCode), {
+        const newDrawing = {
           imageData,
           nickname: state.nickname || '',
           createdAt: Date.now(),
           authorId: currentUser.uid
-        });
+        };
+
+        if (isDemoMode) {
+          const list = demoStore.drawingsByRoom.get(state.roomCode) || [];
+          const demoDoc = { id: 'demo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), ...newDrawing };
+          list.push(demoDoc);
+          demoStore.drawingsByRoom.set(state.roomCode, list);
+          syncDrawingsToStage(list);
+        } else {
+          await addDoc(getRoomCollectionRef(state.roomCode), newDrawing);
+        }
 
         // 제출 성공 후 캔버스 초기화 및 선택 모달 표시
         mainCtx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
@@ -1714,6 +1834,15 @@
 
       if (!currentUser) return;
 
+      // 체험 모드일 경우 메모리 저장소에서 즉시 로드
+      if (isDemoMode) {
+        const savedTitle = demoStore.titlesByRoom.get(roomCode);
+        if (savedTitle) updateGalleryTitleUI(savedTitle);
+        const list = demoStore.drawingsByRoom.get(roomCode) || [];
+        syncDrawingsToStage(list);
+        return;
+      }
+
       // 1) 방 활동 제목 실시간 구독
       const settingRef = getRoomSettingDocRef(roomCode);
       state.unsubscribeSettings = onSnapshot(
@@ -1740,52 +1869,56 @@
           snapshot.forEach((docSnap) => {
             docs.push({ id: docSnap.id, ...docSnap.data() });
           });
-
-          // 생성 시간 순 정렬
-          docs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-
-          const activeIds = new Set(docs.map((d) => d.id));
-
-          // 삭제된 그림 제거
-          for (const [id, item] of state.drawingsMap.entries()) {
-            if (!activeIds.has(id)) {
-              item.el.remove();
-              state.drawingsMap.delete(id);
-              if (state.selectedDrawingId === id) {
-                closeDetailModal();
-              }
-            }
-          }
-
-          // 새 그림 추가
-          let newCount = 0;
-          let lastNewAuthor = '';
-
-          docs.forEach((docData) => {
-            if (!state.drawingsMap.has(docData.id)) {
-              const isRealtimeNew = state.initialSnapshotLoaded && !state.knownIds.has(docData.id);
-              addFloatingDrawing(docData, isRealtimeNew);
-              state.knownIds.add(docData.id);
-              if (isRealtimeNew) {
-                newCount++;
-                lastNewAuthor = docData.nickname;
-              }
-            }
-          });
-
-          if (state.initialSnapshotLoaded && newCount > 0 && state.screen === 'gallery') {
-            const who = lastNewAuthor ? `${lastNewAuthor}님의 ` : '';
-            showToast(`${who}새 손그림이 도착했어요! ✨`, 'success');
-          }
-
-          state.initialSnapshotLoaded = true;
-          updateGalleryCountUI(docs.length);
+          syncDrawingsToStage(docs);
         },
         (error) => {
           console.error('실시간 동기화 오류:', error);
           showToast('실시간 그림을 불러오는 중 문제가 발생했어요.', 'error');
         }
       );
+    }
+
+    function syncDrawingsToStage(rawDocs) {
+      const docs = [...rawDocs];
+      // 생성 시간 순 정렬
+      docs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+      const activeIds = new Set(docs.map((d) => d.id));
+
+      // 삭제된 그림 제거
+      for (const [id, item] of state.drawingsMap.entries()) {
+        if (!activeIds.has(id)) {
+          item.el.remove();
+          state.drawingsMap.delete(id);
+          if (state.selectedDrawingId === id) {
+            closeDetailModal();
+          }
+        }
+      }
+
+      // 새 그림 추가
+      let newCount = 0;
+      let lastNewAuthor = '';
+
+      docs.forEach((docData) => {
+        if (!state.drawingsMap.has(docData.id)) {
+          const isRealtimeNew = state.initialSnapshotLoaded && !state.knownIds.has(docData.id);
+          addFloatingDrawing(docData, isRealtimeNew);
+          state.knownIds.add(docData.id);
+          if (isRealtimeNew) {
+            newCount++;
+            lastNewAuthor = docData.nickname;
+          }
+        }
+      });
+
+      if (state.initialSnapshotLoaded && newCount > 0 && state.screen === 'gallery') {
+        const who = lastNewAuthor ? `${lastNewAuthor}님의 ` : '';
+        showToast(`${who}새 손그림이 도착했어요! ✨`, 'success');
+      }
+
+      state.initialSnapshotLoaded = true;
+      updateGalleryCountUI(docs.length);
     }
 
     function updateGalleryCountUI(count) {
@@ -2201,7 +2334,13 @@
       const targetId = state.selectedDrawingId;
 
       try {
-        await deleteDoc(getRoomDocRef(state.roomCode, targetId));
+        if (isDemoMode) {
+          const list = (demoStore.drawingsByRoom.get(state.roomCode) || []).filter((d) => d.id !== targetId);
+          demoStore.drawingsByRoom.set(state.roomCode, list);
+          syncDrawingsToStage(list);
+        } else {
+          await deleteDoc(getRoomDocRef(state.roomCode, targetId));
+        }
         closeDetailModal();
         showToast('손그림을 삭제했어요.', 'info');
       } catch (err) {

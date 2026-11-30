@@ -16,22 +16,15 @@
       defaultGalleryTitle: "우리 반 손그림 모아보기", // 모아보기 기본 활동 제목
       shareBaseUrl: "",                           // 배포된 실제 웹 주소 (예: "https://아이디.github.io/저장소명/")
       // ★ GitHub Pages 등 외부에 배포해 실시간 공유를 쓰려면 아래 null 대신 본인의 Firebase 설정 객체를 붙여넣으세요.
-      firebaseConfig:  {
-        apiKey: "AIzaSyD5LVlBX5nzGuIxU-QmDOIcO8-SZSVhyyE",
-        authDomain: "handdrawing-90824.firebaseapp.com",
-        projectId: "handdrawing-90824",
-        storageBucket: "handdrawing-90824.firebasestorage.app",
-        messagingSenderId: "690243429507",
-        appId: "1:690243429507:web:02e7eb924c5e609c92e7b6"
-      }
+      firebaseConfig: null
       /* 예시:
       firebaseConfig: {
-        apiKey: "AIzaSyD5LVlBX5nzGuIxU-QmDOIcO8-SZSVhyyE",
-        authDomain: "handdrawing-90824.firebaseapp.com",
-        projectId: "handdrawing-90824",
-        storageBucket: "handdrawing-90824.firebasestorage.app",
-        messagingSenderId: "690243429507",
-        appId: "1:690243429507:web:02e7eb924c5e609c92e7b6"
+        apiKey: "AIzaSy...",
+        authDomain: "your-project.firebaseapp.com",
+        projectId: "your-project",
+        storageBucket: "your-project.firebasestorage.app",
+        messagingSenderId: "123456789",
+        appId: "1:123456789:web:abcdef"
       }
       */
     };
@@ -1957,7 +1950,7 @@
       const padBottom = 104;
       const padX = 16;
       const maxX = Math.max(padX + 10, window.innerWidth - itemSize - padX);
-      const maxY = Math.max(padTop + 10, window.innerHeight - itemSize - padBottom);
+      const maxY = Math.max(padTop + 10, window.innerHeight - (itemSize + 28) - padBottom);
       return { minX: padX, maxX, minY: padTop, maxY };
     }
 
@@ -1984,21 +1977,21 @@
       const inner = document.createElement('div');
       inner.className = `w-full flex flex-col items-center ${isRealtimeNew ? 'sticker-pop' : ''}`;
 
+      // 작성자 닉네임 라벨 (입력한 경우 그림 위쪽에 함께 표시)
+      if (docData.nickname && docData.nickname.trim()) {
+        const label = document.createElement('span');
+        label.className = 'nick-pill mb-1.5 px-3 py-0.5 rounded-full text-xs sm:text-sm font-bold shadow-sm backdrop-blur-sm max-w-full truncate transition-colors';
+        label.textContent = docData.nickname.trim();
+        applyNickPillTheme(label);
+        inner.appendChild(label);
+      }
+
       const img = document.createElement('img');
       img.src = docData.imageData;
       img.alt = docData.nickname ? `${docData.nickname}의 손그림` : '손그림';
       img.className = 'w-full aspect-square object-contain select-none';
       img.draggable = false;
       inner.appendChild(img);
-
-      // 닉네임 라벨 (입력한 경우에만 표시)
-      if (docData.nickname) {
-        const label = document.createElement('span');
-        label.className = 'nick-pill mt-1 px-2.5 py-0.5 rounded-full text-xs font-semibold shadow-sm max-w-full truncate transition-colors';
-        label.textContent = docData.nickname;
-        applyNickPillTheme(label);
-        inner.appendChild(label);
-      }
 
       wrapper.appendChild(inner);
       floatingStage.appendChild(wrapper);
